@@ -645,7 +645,15 @@ function donneesSite(ds) {
     var s = ds.saisons[e.id];
     if (s && (s.brouillon || s.desactivee)) return;
     entrees.push(e);
-    if (s) saisons[e.id] = s;
+    if (s && Array.isArray(s.semaines) && s.semaines.some(function (sem) { return sem.exclu; })) {
+      // Programmes exclus (sa demande du 30 nov. 2026) : le site reçoit une
+      // COPIE de la saison sans eux ; la base garde les programmes intacts.
+      var copie = {};
+      Object.keys(s).forEach(function (k) { copie[k] = s[k]; });
+      copie.semaines = s.semaines.filter(function (sem) { return !sem.exclu; });
+      saisons[e.id] = copie;
+    }
+    else if (s) saisons[e.id] = s;
   });
   var courant = ds.liste.current;
   if (courant && !saisons[courant]) courant = entrees.length ? entrees[0].id : null;
@@ -960,7 +968,7 @@ var REPERE_DONNEES = '/*__DONNEES__*/null';
 /* Génère le thème complet pour Blogger : la coquille, les données à la place du repère. */
 // Publication GitHub (route 2, configurée le 16 nov. 2026) : le dépôt
 // public des données et son adresse de lecture (GitHub Pages).
-var VERSION_OUTIL = '29 nov. 2026 · 3006df9'; // remplacé à la construction (date + commit)
+var VERSION_OUTIL = '30 nov. 2026 · 067ef9d'; // remplacé à la construction (date + commit)
 var DEPOT_GITHUB = { proprietaire: 'AmisDuSamedi', nom: 'amis-du-samedi-donnees' };
 var ADRESSE_DONNEES = 'https://amisdusamedi.github.io/amis-du-samedi-donnees';
 
@@ -1296,8 +1304,42 @@ function datasetRemplacerProgramme(ds, saisonId, index, prog) {
   var s = ds.saisons[saisonId];
   if (!s || s.summaryOnly || !Array.isArray(s.semaines)) return false;
   if (index < 0 || index >= s.semaines.length) return false;
+  // L'état d'exclusion survit au remplacement : corriger un programme ne le
+  // réinclut pas tout seul (sa demande du 30 nov. 2026).
+  if (s.semaines[index].exclu) prog.exclu = true;
   s.semaines[index] = prog;
   return true;
+}
+
+/* Exclut ou réinclut un programme d'une saison (sa demande du 30 nov. 2026,
+   20 h 02) : une case à cocher par programme dans « Modifier une saison ».
+   Le programme exclu reste intact dans la base, mais il ne compte plus —
+   ni dans le classement de contrôle, ni dans les moyennes entrantes, ni
+   sur le site (donneesSite le retire). Sert à vérifier une saison saisie
+   au complet : si le classement final diffère de sa feuille, il décoche
+   des programmes jusqu'à isoler celui qui a créé l'écart. Retourne true
+   si l'état a changé. */
+function datasetDefinirProgrammeExclu(ds, saisonId, index, exclu) {
+  var s = ds && ds.saisons ? ds.saisons[saisonId] : null;
+  if (!s || !Array.isArray(s.semaines) || index < 0 || index >= s.semaines.length) return false;
+  var sem = s.semaines[index];
+  if (!!sem.exclu === !!exclu) return false;
+  if (exclu) sem.exclu = true; else delete sem.exclu;
+  return true;
+}
+
+/* Les programmes exclus des saisons qui seront publiées (ni brouillon ni
+   désactivée) : l'avertissement au moment de publier. */
+function programmesExclusPublies(ds) {
+  var out = [];
+  if (!ds || !ds.liste) return out;
+  ds.liste.seasons.forEach(function (e) {
+    var s = ds.saisons[e.id];
+    if (!s || s.brouillon || s.desactivee || !Array.isArray(s.semaines)) return;
+    var nb = s.semaines.filter(function (sem) { return sem.exclu; }).length;
+    if (nb) out.push({ saison: e.id, nb: nb });
+  });
+  return out;
 }
 
 /* Recharge un programme rangé dans l'état de l'écran de saisie, pour le
@@ -1335,7 +1377,7 @@ function moyennesEntrantes(ds, saisonId, idx) {
     });
   }
   var acc = {};
-  accumuler((s.semaines || []).slice(0, idx), acc);
+  accumuler((s.semaines || []).slice(0, idx).filter(function (sem) { return !sem.exclu; }), acc);
   var prevRes = null;
   function saisonPrecedente() {
     if (prevRes) return prevRes;
@@ -1348,7 +1390,7 @@ function moyennesEntrantes(ds, saisonId, idx) {
         (prev.joueurs || []).forEach(function (j) { if (j.moy != null) prevRes[j.id] = Math.round(j.moy); });
       } else {
         var accP = {};
-        accumuler(prev.semaines, accP);
+        accumuler((prev.semaines || []).filter(function (sem) { return !sem.exclu; }), accP);
         Object.keys(accP).forEach(function (pid) { if (accP[pid].pj > 0) prevRes[pid] = Math.round(accP[pid].qt / accP[pid].pj); });
       }
     }
@@ -1462,7 +1504,10 @@ function classementControle(saison) {
     parId[r.id] = { id: r.id, nom: r.name, prog: 0, pj: 0, qt: 0, moy: 0, phs: 0, phq: 0, n200: 0, n69: 0, cot: 0, regulier: false,
       n300: 0, mds: 0, qds: 0, s200e: 0, course: 0, s200Present: true };
   });
-  var semaines = (saison.semaines || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+  // Les programmes exclus (case décochée dans « Modifier une saison ») ne
+  // comptent pas : le classement de contrôle reflète la saison sans eux,
+  // seuil de 60 % compris (sa demande du 30 nov. 2026).
+  var semaines = (saison.semaines || []).filter(function (sem) { return !sem.exclu; }).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
   semaines.forEach(function (sem) {
     (sem.equipes || []).forEach(function (eq) {
       (eq.joueurs || []).forEach(function (pid) {
@@ -1511,7 +1556,7 @@ if (typeof module !== 'undefined' && module.exports) {
     pairesDuSalon: pairesDuSalon, ajouterPaire: ajouterPaire,
     saisonsDuSalon: saisonsDuSalon, renommerSalonDonnees: renommerSalonDonnees,
     datasetVide: datasetVide, classerFichier: classerFichier, datasetAjouterFichier: datasetAjouterFichier,
-    donneesSite: donneesSite, datasetDefinirActivation: datasetDefinirActivation, genererTheme: genererTheme, progresSaison: progresSaison,
+    donneesSite: donneesSite, datasetDefinirActivation: datasetDefinirActivation, datasetDefinirProgrammeExclu: datasetDefinirProgrammeExclu, programmesExclusPublies: programmesExclusPublies, genererTheme: genererTheme, progresSaison: progresSaison,
     PDF_TEMP_CLES: PDF_TEMP_CLES, PDF_TEMP_LABELS: PDF_TEMP_LABELS, PDF_TEMP_DEFAUTS: PDF_TEMP_DEFAUTS,
     pdfTempValeurs: pdfTempValeurs, datasetDefinirPdfTemp: datasetDefinirPdfTemp,
     recordsCalcules: recordsCalcules, pdfTempDepasses: pdfTempDepasses, pageAutonome: pageAutonome, nombreFixe: nombreFixe,
@@ -2821,19 +2866,36 @@ if (typeof module !== 'undefined' && module.exports) {
     var zone = el('mod-programmes');
     var s = donnees && donnees.saisons[saisonId];
     if (!s || s.summaryOnly) { zone.innerHTML = ''; return; }
-    var h = '<p style="margin:14px 0 4px"><strong>Programmes de la saison ' + saisonId + '</strong> <span class="aide">Clique sur un programme pour le modifier.</span></p>' +
-      '<table class="saisons"><tr><th></th><th>Date</th><th>Équipes</th><th>Joueurs</th><th></th></tr>';
+    var h = '<p style="margin:14px 0 4px"><strong>Programmes de la saison ' + saisonId + '</strong> <span class="aide">Clique sur un programme pour le modifier. Décoche la case d’un programme pour l’exclure temporairement des calculs et du site, sans le supprimer ; recoche-la pour le remettre.</span></p>' +
+      '<table class="saisons"><tr><th>Inclus</th><th></th><th>Date</th><th>Équipes</th><th>Joueurs</th><th></th></tr>';
     (s.semaines || []).forEach(function (sem, i) {
       var nbJ = {};
       (sem.equipes || []).forEach(function (eq) { (eq.joueurs || []).forEach(function (pid) { nbJ[pid] = true; }); });
-      h += '<tr data-ligne="' + i + '" data-saison="' + saisonId + '" title="Modifier ce programme"><td>' + (i + 1) + '</td><td>' + dateFr(sem.date) + '</td><td>' + (sem.equipes || []).length + '</td><td>' + Object.keys(nbJ).length + '</td>' +
+      h += '<tr data-ligne="' + i + '" data-saison="' + saisonId + '" title="Modifier ce programme"' + (sem.exclu ? ' style="opacity:.5"' : '') + '><td><input type="checkbox" data-exclu-case="' + i + '" data-saison="' + saisonId + '"' + (sem.exclu ? '' : ' checked') + ' title="Inclure ce programme dans les calculs et sur le site"></td><td>' + (i + 1) + '</td><td>' + dateFr(sem.date) + (sem.exclu ? ' <span class="aide">(exclu)</span>' : '') + '</td><td>' + (sem.equipes || []).length + '</td><td>' + Object.keys(nbJ).length + '</td>' +
         '<td><button type="button" data-modifier="' + i + '" data-saison="' + saisonId + '">Modifier</button> <button type="button" class="secondaire" data-retirer="' + i + '" data-saison="' + saisonId + '">Retirer</button></td></tr>';
     });
-    if (!(s.semaines || []).length) h += '<tr><td colspan="5">Aucun programme pour le moment.</td></tr>';
+    if (!(s.semaines || []).length) h += '<tr><td colspan="6">Aucun programme pour le moment.</td></tr>';
     zone.innerHTML = h + '</table>';
   }
 
+  /* La case « Inclus » d'un programme : cocher ou décocher ne doit pas
+     ouvrir le programme en modification (le clic sur la ligne le fait) —
+     le garde du gestionnaire de clic ci-dessous laisse passer la case, et
+     c'est l'événement « change » qui bascule l'état d'exclusion. */
+  el('mod-programmes').addEventListener('change', function (ev) {
+    var cb = ev.target.closest('input[data-exclu-case]');
+    if (!cb || !donnees) return;
+    var id = cb.getAttribute('data-saison'), idx = +cb.getAttribute('data-exclu-case');
+    if (datasetDefinirProgrammeExclu(donnees, id, idx, !cb.checked)) {
+      journal.push('Programme ' + (idx + 1) + ' de la saison ' + id + (cb.checked ? ' réinclus.' : ' exclu (il ne compte plus, sans être supprimé).'));
+      modifications = true;
+      sauverBase();
+      rendreProgrammes(id); majAccueil(); majBandeau();
+    }
+  });
+
   el('mod-programmes').addEventListener('click', function (ev) {
+    if (ev.target.closest('input[data-exclu-case]')) return;
     if (donnees && !ev.target.closest('button[data-retirer]')) {
       var bM = ev.target.closest('button[data-modifier]');
       var tr = ev.target.closest('tr[data-ligne]');
@@ -3140,6 +3202,14 @@ if (typeof module !== 'undefined' && module.exports) {
   }
   function publierGitHub(statut) {
     if (!donnees) return;
+    var exclus = programmesExclusPublies(donnees);
+    if (exclus.length) {
+      var listeEx = exclus.map(function (x) { return 'saison ' + x.saison + ' : ' + x.nb + ' programme(s)'; }).join(' ; ');
+      if (!window.confirm('Attention : des programmes sont exclus (' + listeEx + '). Ils ne seront pas publiés. Continuer ?')) {
+        statut.textContent = 'Publication annulée : des programmes sont exclus (' + listeEx + '). Recoche-les dans « Modifier une saison » pour les publier.';
+        return;
+      }
+    }
     if (!jetonGitHub()) {
       statut.textContent = 'Inscris d’abord le jeton d’accès dans la carte « Publication GitHub », puis clique « Enregistrer le jeton ».'; return;
     }
