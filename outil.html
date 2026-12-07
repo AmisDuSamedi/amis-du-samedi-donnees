@@ -968,7 +968,7 @@ var REPERE_DONNEES = '/*__DONNEES__*/null';
 /* Génère le thème complet pour Blogger : la coquille, les données à la place du repère. */
 // Publication GitHub (route 2, configurée le 16 nov. 2026) : le dépôt
 // public des données et son adresse de lecture (GitHub Pages).
-var VERSION_OUTIL = '5 déc. 2026 · 8458fb2'; // remplacé à la construction (date + commit)
+var VERSION_OUTIL = '6 déc. 2026 · 07c1161'; // remplacé à la construction (date + commit)
 var DEPOT_GITHUB = { proprietaire: 'AmisDuSamedi', nom: 'amis-du-samedi-donnees' };
 var ADRESSE_DONNEES = 'https://amisdusamedi.github.io/amis-du-samedi-donnees';
 
@@ -1909,6 +1909,7 @@ if (typeof module !== 'undefined' && module.exports) {
     var t = ev.target, action = t.getAttribute('data-action');
     if (!action) return;
     var fi = +t.getAttribute('data-f');
+    saisieModifiee = true; majBandeau(); majBoutonEnregistrer();
     if (action === 'retirer-feuille') { etat.feuilles.splice(fi, 1); toutReconstruire(); dire('Feuille retirée. Il en reste ' + etat.feuilles.length + '.'); }
     if (action === 'auto-handicap') {
       var bloc = etat.feuilles[fi].blocs[+t.getAttribute('data-b')];
@@ -2042,6 +2043,7 @@ if (typeof module !== 'undefined' && module.exports) {
   });
   el('btn-ajout-feuille').addEventListener('click', function () {
     etat.feuilles.push(feuilleVide());
+    saisieModifiee = true; majBandeau(); majBoutonEnregistrer();
     toutReconstruire();
     dire('Feuille ' + etat.feuilles.length + ' ajoutée.');
   });
@@ -2059,18 +2061,35 @@ if (typeof module !== 'undefined' && module.exports) {
     document.querySelector('input[name="mode-equipes"][value="connues"]').checked = true;
     programmeEnCours = null;
     saisieModifiee = false;
+    majBoutonEnregistrer();
     toutReconstruire();
     majBandeau();
     dire('Tout est effacé : programme vierge, date du jour. La saison, le salon et les listes de référence sont conservés.');
   });
+  /* Le bouton « Enregistrer le programme » n'est actif que lorsque la
+     saisie a changé depuis le dernier enregistrement (sa demande du
+     6 déc. 2026, 22 h 40 : un deuxième clic sans modification ajoutait
+     le même programme une deuxième fois). */
+  function majBoutonEnregistrer() {
+    var b = el('btn-export');
+    if (b) b.disabled = !saisieModifiee;
+  }
+
   el('btn-export').addEventListener('click', function () {
     var sem = construireProgramme(etat);
     if (!sem) { dire('Rien à enregistrer : aucune partie inscrite.'); return; }
     if (donnees && donnees.saisons[etat.saison] && !donnees.saisons[etat.saison].summaryOnly) {
       saisieModifiee = false;
+      majBoutonEnregistrer();
       var enModification = programmeEnCours && programmeEnCours.saisonId === etat.saison &&
         datasetRemplacerProgramme(donnees, etat.saison, programmeEnCours.index, sem);
-      if (!enModification) datasetAjouterProgramme(donnees, etat.saison, sem);
+      if (!enModification) {
+        datasetAjouterProgramme(donnees, etat.saison, sem);
+        // Le programme fraîchement rangé devient le programme en cours :
+        // un nouvel enregistrement le REMPLACERA au lieu de le doubler
+        // (même protection que le bouton inactif, mais par les données).
+        programmeEnCours = { saisonId: etat.saison, index: donnees.saisons[etat.saison].semaines.length - 1 };
+      }
       datasetFusionnerEffectif(donnees, etat.saison, etat.joueurs);
       modifications = true;
       sauverBase();
@@ -2082,7 +2101,7 @@ if (typeof module !== 'undefined' && module.exports) {
         journal.push('Programme du ' + dateFr(sem.date) + ' rangé dans la saison ' + etat.saison +
           ' (elle en compte maintenant ' + donnees.saisons[etat.saison].semaines.length + ').');
         dire('Programme du ' + (sem.date || 'sans date') + ' rangé dans la saison ' + etat.saison + ' : elle compte maintenant ' +
-          donnees.saisons[etat.saison].semaines.length + ' programme(s). La publication se fait à l’accueil, quand tu auras fini la saisie.');
+          donnees.saisons[etat.saison].semaines.length + ' programme(s). Si tu corriges quelque chose, réenregistre : il remplacera ce même programme, sans le doubler. La publication se fait à l’accueil, quand tu auras fini la saisie.');
       }
       return;
     }
@@ -2106,7 +2125,14 @@ if (typeof module !== 'undefined' && module.exports) {
      pas manipuler des fichiers » ; « Enregistrer » rend les données
      officielles dans la base). */
   var CLE_BASE = 'amis-samedi-base-v1';
-  var baseMaj = '';      // horodatage de la dernière sauvegarde automatique
+  var baseMaj = '';      // horodatage de la dernière écriture automatique (interne, plus affiché depuis le 6 déc. 2026)
+  var CLE_COPIE = 'amis-samedi-copie';   // date de la dernière copie de sauvegarde téléchargée à la main
+  function derniereCopie() {
+    try { return window.localStorage.getItem(CLE_COPIE) || ''; } catch (e) { return ''; }
+  }
+  function noterCopie() {
+    try { window.localStorage.setItem(CLE_COPIE, new Date().toISOString()); } catch (e) {}
+  }
 
   function sauverBase() {
     if (!donnees) return;
@@ -2145,8 +2171,14 @@ if (typeof module !== 'undefined' && module.exports) {
     if (!donnees) { z.textContent = 'Aucune base de données pour le moment.'; return; }
     var totalProg = 0;
     donnees.liste.seasons.forEach(function (e) { var pr = progresSaison(donnees.saisons[e.id]); if (pr && pr.programmes) totalProg += pr.programmes; });
+    // La date qui compte pour l'utilisateur : celle de la dernière COPIE
+    // de sauvegarde téléchargée à la main — c'est elle qui dit s'il est
+    // temps d'en refaire une (son avis du 6 déc. 2026, 23 h 08).
+    // L'écriture automatique dans le navigateur n'a pas à être suivie :
+    // elle est automatique, justement.
+    var copie = derniereCopie();
     z.textContent = 'Base de données : ' + donnees.liste.seasons.length + ' saison(s), ' + totalProg + ' programme(s).' +
-      (baseMaj ? ' Dernière sauvegarde automatique : ' + heureFr(baseMaj) + '.' : '');
+      (copie ? ' Dernière copie de sauvegarde : ' + heureFr(copie) + '.' : ' Aucune copie de sauvegarde téléchargée pour le moment.');
   }
 
   function sauverListeSalons() {
@@ -2470,7 +2502,7 @@ if (typeof module !== 'undefined' && module.exports) {
   ['input', 'change'].forEach(function (type) {
     el('vue-saisie').addEventListener(type, function (ev) {
       if (ev.target && ev.target.id === 'in-saison') return;
-      saisieModifiee = true; majBandeau();
+      saisieModifiee = true; majBandeau(); majBoutonEnregistrer();
     });
   });
 
@@ -2534,6 +2566,7 @@ if (typeof module !== 'undefined' && module.exports) {
     }
     etat.feuilles = [feuilleVide(), feuilleVide(), feuilleVide()];
     saisieModifiee = false;
+    majBoutonEnregistrer();
     var auj = new Date(), p2 = function (n) { return (n < 10 ? '0' : '') + n; };
     etat.date = auj.getFullYear() + '-' + p2(auj.getMonth() + 1) + '-' + p2(auj.getDate());
     syncDateDepuisEtat();
@@ -2752,6 +2785,8 @@ if (typeof module !== 'undefined' && module.exports) {
     var sem = s && s.semaines[index];
     if (!sem) return;
     programmeEnCours = { saisonId: saisonId, index: index };
+    saisieModifiee = false;
+    majBoutonEnregistrer();
     // Les listes de référence (salons, paires d'allées) survivent au
     // remplacement de l'état : etatDepuisProgramme repart d'un état vierge,
     // et les perdre vidait les menus d'allées pour le reste de la session
@@ -2953,6 +2988,7 @@ if (typeof module !== 'undefined' && module.exports) {
   el('btn-base-sauvegarde').addEventListener('click', function () {
     if (!donnees) { el('accueil-etat').textContent = 'Aucune base à sauvegarder pour le moment.'; return; }
     telecharger('mes-donnees.json', JSON.stringify(fichierComplet(donnees), null, 2), 'application/json');
+    noterCopie(); majBaseInfo();
     el('accueil-etat').textContent = 'Copie de sauvegarde téléchargée (mes-donnees.json) : garde-la en cas de pépin, par exemple si tu changes d’ordinateur.';
   });
   el('btn-base-recuperer').addEventListener('click', function () { el('in-fichiers').click(); });
