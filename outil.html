@@ -679,7 +679,7 @@ var REPERE_DONNEES = '/*__DONNEES__*/null';
 /* Génère le thème complet pour Blogger : la coquille, les données à la place du repère. */
 // Publication GitHub (route 2, configurée le 16 nov. 2026) : le dépôt
 // public des données et son adresse de lecture (GitHub Pages).
-var VERSION_OUTIL = '22 déc. 2026 · 9e8840d'; // remplacé à la construction (date + commit)
+var VERSION_OUTIL = '22 déc. 2026 · b57a478'; // remplacé à la construction (date + commit)
 var DEPOT_GITHUB = { proprietaire: 'AmisDuSamedi', nom: 'amis-du-samedi-donnees' };
 var ADRESSE_DONNEES = 'https://amisdusamedi.github.io/amis-du-samedi-donnees';
 
@@ -753,6 +753,17 @@ function datasetFusionnerEffectif(ds, saisonId, joueurs) {
 
 /* Les paires d'allées qui existent dans les données, par salon : c'est de là que
    le menu des allées doit partir (sa rectification du 14 nov. 2026, 21 h 58). */
+/* Le salon principal d'une saison : son champ salon est une chaîne, ou
+   un tableau quand la ligue a changé de salon en cours de saison
+   (2007-2008 : 4 programmes au 300 M.D., le reste au Triplé). Le
+   tableau va du premier au dernier salon ; le principal, celui des
+   programmes sans salon propre, est le DERNIER. Prendre le premier
+   affichait « 300 M.D. » sur un programme du Triplé (son signalement
+   du 22 déc. 2026). */
+function salonPrincipal(salon) {
+  return Array.isArray(salon) ? salon[salon.length - 1] : salon;
+}
+
 /* Les saisons dont le salon est « nom » (le champ salon d'une saison est une
    chaîne, ou un tableau pour une saison résumée jouée dans plusieurs salons). */
 function saisonsDuSalon(ds, nom) {
@@ -775,6 +786,11 @@ function renommerSalonDonnees(ds, ancien, nouveau) {
       var i = s.salon.indexOf(ancien);
       if (i !== -1) { s.salon[i] = nouveau; n++; }
     }
+    // Les programmes qui portent leur salon en propre (début de
+    // saison 2007-2008 au 300 M.D.) suivent aussi le renommage.
+    (s.semaines || []).forEach(function (sem) {
+      if (sem.salon === ancien) sem.salon = nouveau;
+    });
   });
   return n;
 }
@@ -789,7 +805,7 @@ function pairesDepuisDonnees(ds) {
   Object.keys(ds.saisons || {}).forEach(function (id) {
     var s = ds.saisons[id];
     (s.semaines || []).forEach(function (sem) {
-      var salon = sem.salon || (Array.isArray(s.salon) ? s.salon[0] : s.salon);
+      var salon = sem.salon || salonPrincipal(s.salon);
       (sem.equipes || []).forEach(function (eq) {
         noter(salon, eq.allees);
         if (eq.scores) Object.keys(eq.scores).forEach(function (pid) {
@@ -1271,7 +1287,7 @@ if (typeof module !== 'undefined' && module.exports) {
     handicapsCalcules: handicapsCalcules, totalJoueur: totalJoueur, totauxBloc: totauxBloc,
     partiesARanger: partiesARanger, construireProgramme: construireProgramme, etatExemple: etatExemple,
     pairesDuSalon: pairesDuSalon, ajouterPaire: ajouterPaire,
-    saisonsDuSalon: saisonsDuSalon, renommerSalonDonnees: renommerSalonDonnees,
+    saisonsDuSalon: saisonsDuSalon, renommerSalonDonnees: renommerSalonDonnees, salonPrincipal: salonPrincipal,
     datasetVide: datasetVide, classerFichier: classerFichier, datasetAjouterFichier: datasetAjouterFichier,
     donneesSite: donneesSite, datasetDefinirActivation: datasetDefinirActivation, datasetDefinirProgrammeExclu: datasetDefinirProgrammeExclu, programmesExclusPublies: programmesExclusPublies, genererTheme: genererTheme, progresSaison: progresSaison,
     datasetAjouterProgramme: datasetAjouterProgramme, datasetFusionnerEffectif: datasetFusionnerEffectif,
@@ -2157,7 +2173,7 @@ if (typeof module !== 'undefined' && module.exports) {
     etat.saison = id;
     if (el('in-saison').value !== id) el('in-saison').value = id;
     etat.joueurs = (s.roster || []).map(function (r) { return { id: r.id, nom: r.name, court: r.court || '' }; });
-    var salon = Array.isArray(s.salon) ? s.salon[0] : s.salon;
+    var salon = salonPrincipal(s.salon);
     if (salon) {
       if (etat.salons.indexOf(salon) === -1) etat.salons.push(salon);
       etat.salon = salon;
@@ -2395,7 +2411,7 @@ if (typeof module !== 'undefined' && module.exports) {
     etat.salons = salonsAvant;
     etat.pairesParSalon = pairesAvant;
     etat.saison = saisonId;
-    var salon = sem.salon || (Array.isArray(s.salon) ? s.salon[0] : s.salon);
+    var salon = sem.salon || salonPrincipal(s.salon);
     if (salon) {
       if (etat.salons.indexOf(salon) === -1) etat.salons.push(salon);
       etat.salon = salon;
