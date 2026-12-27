@@ -606,6 +606,12 @@ function datasetAjouterFichier(ds, obj) {
   if (type === 'saison') {
     ds.saisons[obj.id] = obj;
     var connu = ds.liste.seasons.some(function (e) { return e.id === obj.id; });
+    if (connu) {
+      // Réimport d'une saison corrigée : le nom suit le fichier
+      // (1997-1998, 27 déc. 2026 : « Saison 1997-1998 » au lieu de
+      // « 1997-1998 » sur l'onglet).
+      ds.liste.seasons.forEach(function (e) { if (e.id === obj.id && obj.name) e.name = obj.name; });
+    }
     if (!connu) {
       var entree = { id: obj.id, name: obj.name || obj.id };
       if (obj.summaryOnly) entree.summaryOnly = true;
@@ -679,7 +685,7 @@ var REPERE_DONNEES = '/*__DONNEES__*/null';
 /* Génère le thème complet pour Blogger : la coquille, les données à la place du repère. */
 // Publication GitHub (route 2, configurée le 16 nov. 2026) : le dépôt
 // public des données et son adresse de lecture (GitHub Pages).
-var VERSION_OUTIL = '27 déc. 2026 · 0cade30'; // remplacé à la construction (date + commit)
+var VERSION_OUTIL = '27 déc. 2026 · f2e71e0'; // remplacé à la construction (date + commit)
 var DEPOT_GITHUB = { proprietaire: 'AmisDuSamedi', nom: 'amis-du-samedi-donnees' };
 var ADRESSE_DONNEES = 'https://amisdusamedi.github.io/amis-du-samedi-donnees';
 
