@@ -685,7 +685,7 @@ var REPERE_DONNEES = '/*__DONNEES__*/null';
 /* Génère le thème complet pour Blogger : la coquille, les données à la place du repère. */
 // Publication GitHub (route 2, configurée le 16 nov. 2026) : le dépôt
 // public des données et son adresse de lecture (GitHub Pages).
-var VERSION_OUTIL = '28 déc. 2026 · c24a66f'; // remplacé à la construction (date + commit)
+var VERSION_OUTIL = '28 déc. 2026 · f4a4817'; // remplacé à la construction (date + commit)
 var DEPOT_GITHUB = { proprietaire: 'AmisDuSamedi', nom: 'amis-du-samedi-donnees' };
 var ADRESSE_DONNEES = 'https://amisdusamedi.github.io/amis-du-samedi-donnees';
 
@@ -2066,7 +2066,12 @@ if (typeof module !== 'undefined' && module.exports) {
         var b = document.createElement('button');
         b.type = 'button'; b.className = 'secondaire'; b.textContent = 'Enregistrer';
         b.setAttribute('data-joueur-btn', jo.id); b.disabled = true;
-        z.appendChild(inNom); z.appendChild(inCourt); z.appendChild(b);
+        var bSupp = document.createElement('button');
+        bSupp.type = 'button'; bSupp.className = 'secondaire'; bSupp.textContent = 'Supprimer';
+        bSupp.setAttribute('data-joueur-supprimer', jo.id);
+        var actions = document.createElement('span');
+        actions.appendChild(b); actions.appendChild(document.createTextNode(' ')); actions.appendChild(bSupp);
+        z.appendChild(inNom); z.appendChild(inCourt); z.appendChild(actions);
       });
   }
 
@@ -2702,6 +2707,38 @@ if (typeof module !== 'undefined' && module.exports) {
   el('joueurs-liste').addEventListener('click', function (ev) {
     var b = ev.target;
     if (b.getAttribute('data-joueur-btn')) enregistrerJoueur(b.getAttribute('data-joueur-btn'));
+    var pidSupp = b.getAttribute('data-joueur-supprimer');
+    if (pidSupp && donnees) {
+      var nomSupp = (joueursRegistre[pidSupp] || {}).nom || pidSupp;
+      var joueOfficiel = Object.keys(donnees.saisons).some(function (sid) {
+        var s2 = donnees.saisons[sid];
+        return (s2.semaines || []).some(function (sem) {
+          return !sem.enAttente && (sem.equipes || []).some(function (eq) {
+            return eq.scores && eq.scores[pidSupp] && (eq.scores[pidSupp].parties || []).length;
+          });
+        }) || (s2.summaryOnly && (s2.joueurs || []).some(function (j) { return j.id === pidSupp; }));
+      });
+      if (joueOfficiel) {
+        window.alert('« ' + nomSupp + ' » a des parties dans des programmes officiels : suppression refusée.');
+        return;
+      }
+      if (!window.confirm('Supprimer « ' + nomSupp + ' » du registre ? Il sera retiré des effectifs et des programmes en attente.')) return;
+      Object.keys(donnees.saisons).forEach(function (sid) {
+        var s2 = donnees.saisons[sid];
+        if (Array.isArray(s2.roster)) s2.roster = s2.roster.filter(function (r) { return r.id !== pidSupp; });
+        (s2.semaines || []).forEach(function (sem) {
+          if (!sem.enAttente) return;
+          (sem.equipes || []).forEach(function (eq) {
+            eq.joueurs = (eq.joueurs || []).filter(function (x) { return x !== pidSupp; });
+            if (eq.scores) delete eq.scores[pidSupp];
+          });
+          sem.equipes = (sem.equipes || []).filter(function (eq) { return eq.joueurs.length; });
+        });
+      });
+      journal.push('Joueur « ' + nomSupp + ' » supprimé du registre.');
+      modifications = true; sauverBase(); majJoueurs(); majAccueil(); majBandeau();
+      el('joueurs-etat').textContent = 'Joueur « ' + nomSupp + ' » supprimé.';
+    }
   });
   el('joueurs-liste').addEventListener('input', function (ev) {
     var pid = ev.target.getAttribute('data-nom-champ') || ev.target.getAttribute('data-surnom-champ');
