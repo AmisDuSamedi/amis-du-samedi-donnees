@@ -685,7 +685,7 @@ var REPERE_DONNEES = '/*__DONNEES__*/null';
 /* Génère le thème complet pour Blogger : la coquille, les données à la place du repère. */
 // Publication GitHub (route 2, configurée le 16 nov. 2026) : le dépôt
 // public des données et son adresse de lecture (GitHub Pages).
-var VERSION_OUTIL = '28 déc. 2026 · fb81324'; // remplacé à la construction (date + commit)
+var VERSION_OUTIL = '28 déc. 2026 · c24a66f'; // remplacé à la construction (date + commit)
 var DEPOT_GITHUB = { proprietaire: 'AmisDuSamedi', nom: 'amis-du-samedi-donnees' };
 var ADRESSE_DONNEES = 'https://amisdusamedi.github.io/amis-du-samedi-donnees';
 
@@ -2565,16 +2565,19 @@ if (typeof module !== 'undefined' && module.exports) {
           var prog = JSON.parse(lecteur.result);
           var saison = donnees.saisons[saisonCible];
           var reg = registreJoueurs(donnees);
-          var equipes = (prog.equipes || []).map(function (eq) {
-            var joueurs = (eq.joueurs || []).map(function (nomJ) {
-              var idJ = reg[nomJ] ? nomJ : idPourNom(donnees, nomJ, {});
+          var equipes = (Array.isArray(prog.equipes) ? prog.equipes : []).map(function (eq) {
+            var joueurs = (Array.isArray(eq.joueurs) ? eq.joueurs : []).map(function (nomJ) {
+              if (nomJ && typeof nomJ === 'object') nomJ = nomJ.nom || nomJ.name || '';
+              var idJ = reg[nomJ] ? nomJ : idPourNom(donnees, nomJ, []);
               if (!saison.roster.some(function (r) { return r.id === idJ; }))
                 saison.roster.push({ id: idJ, name: reg[idJ] ? reg[idJ].name : nomJ, court: reg[idJ] ? reg[idJ].court : nomJ });
               return idJ;
             });
             var scores = {};
             joueurs.forEach(function (idJ, k) {
-              var brut = (eq.scores || {})[eq.joueurs[k]] || (eq.scores || {})[idJ] || {};
+              var brut = Array.isArray(eq.scores) ? (eq.scores[k] || {})
+                : ((eq.scores || {})[typeof eq.joueurs[k] === 'object' ? (eq.joueurs[k].nom || eq.joueurs[k].name) : eq.joueurs[k]] || (eq.scores || {})[idJ] || {});
+              if (Array.isArray(brut)) brut = { parties: brut };
               scores[idJ] = { parties: brut.parties || [], n69: brut.n69 || 0 };
               if (brut.moy) scores[idJ].moy = brut.moy;
               if (brut.allees) scores[idJ].allees = brut.allees;
