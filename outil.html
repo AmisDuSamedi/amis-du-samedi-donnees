@@ -685,13 +685,64 @@ var REPERE_DONNEES = '/*__DONNEES__*/null';
 /* Génère le thème complet pour Blogger : la coquille, les données à la place du repère. */
 // Publication GitHub (route 2, configurée le 16 nov. 2026) : le dépôt
 // public des données et son adresse de lecture (GitHub Pages).
-var VERSION_OUTIL = '28 déc. 2026 · f4a4817'; // remplacé à la construction (date + commit)
+var VERSION_OUTIL = '28 déc. 2026 · c6ad3c5'; // remplacé à la construction (date + commit)
 var DEPOT_GITHUB = { proprietaire: 'AmisDuSamedi', nom: 'amis-du-samedi-donnees' };
 var ADRESSE_DONNEES = 'https://amisdusamedi.github.io/amis-du-samedi-donnees';
 
 // Les fichiers à envoyer au dépôt pour publier ds : un fichier par saison
 // officielle, puis la liste (seasons.json) EN DERNIER, pour que le site ne
 // pointe jamais vers un fichier de saison pas encore arrivé.
+function gabaritTranscription(ds) {
+  var reg = registreJoueurs(ds);
+  var noms = Object.keys(reg).map(function (id) { return reg[id].nom; })
+    .sort(function (x, y) { return x.localeCompare(y, 'fr'); }).join(', ');
+  var idSaison = ds.liste.current || '';
+  var annee1 = parseInt(idSaison.slice(0, 4), 10), annee2 = annee1 + 1;
+  return 'La photo de la feuille est dans ce fichier : D:\\Téléchargements\\feuille.jpg\n'
+    + 'Lis-la avec ton outil de lecture d\'image en utilisant ce chemin.\n\n'
+    + 'Transcris cette feuille de pointage de quilles en JSON, exactement dans ce\n'
+    + 'format, sans aucun texte autour du JSON :\n\n'
+    + '{\n  "date": "AAAA-MM-JJ",\n  "equipes": [\n    {\n'
+    + '      "joueurs": ["Prénom Nom", "Prénom Nom"],\n      "handicap": 0,\n'
+    + '      "allees": "7-8",\n      "feuille": 1,\n      "scores": {\n'
+    + '        "Prénom Nom": { "parties": [0, 0, 0, 0], "n69": 0, "moy": 0 }\n'
+    + '      }\n    }\n  ]\n}\n\nRègles :\n'
+    + '- La photo montre une seule feuille, qui contient quatre blocs, donc quatre\n'
+    + '  équipes. Mets le même numéro de feuille, 1, dans "feuille" pour les quatre\n'
+    + '  équipes. Une équipe par bloc, deux joueurs par équipe. Un joueur seul\n'
+    + '  dans un bloc forme une équipe d\'un joueur.\n'
+    + '- Toute la feuille se joue sur une seule paire d\'allées, inscrite en haut à\n'
+    + '  droite de la feuille, par exemple 11-12. Les quatre équipes de la feuille\n'
+    + '  jouent sur cette même paire : mets cette paire dans "allees" pour chaque\n'
+    + '  équipe. Ne sépare jamais la paire en deux allées distinctes.\n'
+    + '- "parties" : les 4 parties du joueur, dans l\'ordre. Partie non jouée ou\n'
+    + '  illisible : mets null, n\'invente jamais un chiffre.\n'
+    + '- "n69" : le nombre de 69 inscrit pour le joueur, 0 si absent.\n'
+    + '- "moy" : la moyenne inscrite sur la feuille, omets le champ si absente.\n'
+    + '- "handicap" : le handicap de l\'équipe, inscrit dans le bloc sous les scores\n'
+    + '  des joueurs, souvent répété quatre fois, une fois par partie, par exemple\n'
+    + '  47 47 47 47. Mets la valeur une seule fois. Pour un joueur seul, son\n'
+    + '  handicap est inscrit de la même façon, par exemple 270 270 270 270 : ce\n'
+    + '  n\'est pas un deuxième joueur.\n'
+    + '- Noms : les feuilles portent des noms abrégés. Remplace chaque nom abrégé\n'
+    + '  par le nom complet correspondant dans cette liste de tous les joueurs de\n'
+    + '  la ligue, et n\'invente aucun nom hors de cette liste. Si un nom de la\n'
+    + '  feuille ne correspond à personne dans la liste, écris-le tel quel.\n'
+    + '  Joueurs de la ligue : ' + noms + '.\n'
+    + '- Date : la feuille porte le jour et le mois, jamais l\'année. La saison en\n'
+    + '  cours est ' + idSaison + ' : un programme de septembre à décembre est en ' + annee1 + ', un\n'
+    + '  programme de janvier à avril est en ' + annee2 + '. Format AAAA-MM-JJ.\n'
+    + '- Avant d\'écrire le fichier, vérifie tes lectures par les calculs inscrits\n'
+    + '  sur la feuille : le total de chaque joueur doit égaler la somme de ses\n'
+    + '  4 parties, et le total de l\'équipe doit égaler les scores des joueurs plus\n'
+    + '  le handicap. Si un calcul ne concorde pas, relis la photo à cet endroit et\n'
+    + '  corrige ta lecture, ou remets en question ton interprétation du bloc.\n'
+    + '- Enregistre le JSON dans un fichier nommé programme.json dans le dossier\n'
+    + '  D:\\Téléchargements, pas dans celui de Windows. Si un fichier de ce nom\n'
+    + '  existe déjà, écrase-le. Réponds ensuite en une phrase : le nom du fichier\n'
+    + '  et le nombre d\'équipes transcrites.\n';
+}
+
 function fichiersPublication(ds) {
   var d = donneesSite(ds);
   var fichiers = [];
@@ -699,6 +750,7 @@ function fichiersPublication(ds) {
     fichiers.push({ chemin: 'seasons/' + e.id + '.json', contenu: JSON.stringify(d.seasons[e.id]) });
   });
   fichiers.push({ chemin: 'seasons.json', contenu: JSON.stringify(d.manifest) });
+  fichiers.push({ chemin: 'gabarit-transcription.md', contenu: gabaritTranscription(ds) });
   return fichiers;
 }
 
@@ -1304,7 +1356,7 @@ if (typeof module !== 'undefined' && module.exports) {
     datasetRetirerSaison: datasetRetirerSaison, datasetEnregistrerSaison: datasetEnregistrerSaison,
     datasetDefinirCourante: datasetDefinirCourante, datasetDefinirCotisation: datasetDefinirCotisation,
     nomAbrege: nomAbrege, datasetDefinirSurnom: datasetDefinirSurnom, datasetRenommerJoueur: datasetRenommerJoueur, datasetRemplacerProgramme: datasetRemplacerProgramme,
-    fichiersPublication: fichiersPublication, base64Utf8: base64Utf8, themeGitHub: themeGitHub,
+    fichiersPublication: fichiersPublication, gabaritTranscription: gabaritTranscription, base64Utf8: base64Utf8, themeGitHub: themeGitHub,
     DEPOT_GITHUB: DEPOT_GITHUB, ADRESSE_DONNEES: ADRESSE_DONNEES,
     etatDepuisProgramme: etatDepuisProgramme, moyennesEntrantes: moyennesEntrantes };
 }
@@ -2530,6 +2582,7 @@ if (typeof module !== 'undefined' && module.exports) {
     var s = donnees && donnees.saisons[saisonId];
     if (!s || s.summaryOnly) { zone.innerHTML = ''; return; }
     var h = '<p style="margin:14px 0 4px"><button type="button" id="btn-importer-programme" data-saison="' + saisonId + '">Importer un programme transcrit</button> '
+      + '<button type="button" class="secondaire" id="btn-gabarit-transcription" data-saison="' + saisonId + '">Télécharger le gabarit de transcription</button> '
       + '<input type="file" id="fichier-programme" accept=".json,application/json" style="display:none"> '
       + '<span class="aide">Le programme importé arrive en attente de validation : il ne compte ni dans les calculs ni sur le site tant qu\'il n\'est pas validé.</span></p>'
       + '<p style="margin:14px 0 4px"><strong>Programmes de la saison ' + saisonId + '</strong> <span class="aide">Clique sur un programme pour le modifier. Décoche la case d’un programme pour l’exclure temporairement des calculs et du site, sans le supprimer ; recoche-la pour le remettre.</span></p>' +
@@ -2551,6 +2604,15 @@ if (typeof module !== 'undefined' && module.exports) {
   el('mod-programmes').addEventListener('click', function (ev) {
     var bI = ev.target.closest('button#btn-importer-programme');
     if (bI) { el('fichier-programme').click(); return; }
+    var bG = ev.target.closest('button#btn-gabarit-transcription');
+    if (bG && donnees) {
+      var texte = gabaritTranscription(donnees);
+      var lien = document.createElement('a');
+      lien.href = URL.createObjectURL(new Blob([texte], { type: 'text/plain;charset=utf-8' }));
+      lien.download = 'gabarit-transcription-openclaw.md';
+      document.body.appendChild(lien); lien.click(); lien.remove();
+      return;
+    }
     var bV = ev.target.closest('button[data-valider]');
     if (bV && donnees) {
       var idV = bV.getAttribute('data-saison'), idxV = +bV.getAttribute('data-valider');
