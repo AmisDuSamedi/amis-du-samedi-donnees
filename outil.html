@@ -685,7 +685,7 @@ var REPERE_DONNEES = '/*__DONNEES__*/null';
 /* Génère le thème complet pour Blogger : la coquille, les données à la place du repère. */
 // Publication GitHub (route 2, configurée le 16 nov. 2026) : le dépôt
 // public des données et son adresse de lecture (GitHub Pages).
-var VERSION_OUTIL = '28 déc. 2026 · c6ad3c5'; // remplacé à la construction (date + commit)
+var VERSION_OUTIL = '28 déc. 2026 · a6c6267'; // remplacé à la construction (date + commit)
 var DEPOT_GITHUB = { proprietaire: 'AmisDuSamedi', nom: 'amis-du-samedi-donnees' };
 var ADRESSE_DONNEES = 'https://amisdusamedi.github.io/amis-du-samedi-donnees';
 
@@ -694,8 +694,9 @@ var ADRESSE_DONNEES = 'https://amisdusamedi.github.io/amis-du-samedi-donnees';
 // pointe jamais vers un fichier de saison pas encore arrivé.
 function gabaritTranscription(ds) {
   var reg = registreJoueurs(ds);
-  var noms = Object.keys(reg).map(function (id) { return reg[id].nom; })
-    .sort(function (x, y) { return x.localeCompare(y, 'fr'); }).join(', ');
+  var noms = Object.keys(reg).map(function (id) {
+      return reg[id].nom + (reg[id].court ? ' (abrégé : ' + reg[id].court + ')' : '');
+    }).sort(function (x, y) { return x.localeCompare(y, 'fr'); }).join(', ');
   var idSaison = ds.liste.current || '';
   var annee1 = parseInt(idSaison.slice(0, 4), 10), annee2 = annee1 + 1;
   return 'La photo de la feuille est dans ce fichier : D:\\Téléchargements\\feuille.jpg\n'
@@ -726,8 +727,13 @@ function gabaritTranscription(ds) {
     + '  n\'est pas un deuxième joueur.\n'
     + '- Noms : les feuilles portent des noms abrégés. Remplace chaque nom abrégé\n'
     + '  par le nom complet correspondant dans cette liste de tous les joueurs de\n'
-    + '  la ligue, et n\'invente aucun nom hors de cette liste. Si un nom de la\n'
-    + '  feuille ne correspond à personne dans la liste, écris-le tel quel.\n'
+    + '  la ligue, où le nom abrégé connu suit chaque nom complet quand il existe.\n'
+    + '  Un nom abrégé de la feuille peut aussi être une forme raccourcie du nom\n'
+    + '  complet, par exemple Mario Sav. pour Mario Savoie, ou des initiales, par\n'
+    + '  exemple J.S.S. pour Jean-Sébastien Savoie, ou un surnom, par exemple\n'
+    + '  Bob pour Robert Tremblay : déduis la correspondance quand elle est claire.\n'
+    + '  N\'invente aucun nom hors de cette liste. Si un nom de la feuille ne\n'
+    + '  correspond à personne dans la liste, écris-le tel quel.\n'
     + '  Joueurs de la ligue : ' + noms + '.\n'
     + '- Date : la feuille porte le jour et le mois, jamais l\'année. La saison en\n'
     + '  cours est ' + idSaison + ' : un programme de septembre à décembre est en ' + annee1 + ', un\n'
