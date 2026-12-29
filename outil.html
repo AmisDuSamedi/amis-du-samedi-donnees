@@ -26,7 +26,7 @@
   .nav-titre-app a:hover { text-decoration: underline; }
   .nav-sous { font-size: 12.5px; color: #94a3b8; margin-top: 2px; }
   .nav-version { padding: 8px 10px 0; font-size: 11px; color: #64748b; }
-  .joueurs-grille { display: grid; grid-template-columns: minmax(170px, 1.1fr) minmax(150px, 1fr) auto; gap: 8px 10px; align-items: center; }
+  .joueurs-grille { display: grid; grid-template-columns: minmax(170px, 1.1fr) minmax(140px, 1fr) minmax(140px, 1fr) auto; gap: 8px 10px; align-items: center; }
   .joueurs-entete, .salons-entete { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: #64748b; }
   .joueurs-grille input { width: 100%; }
   .salons-grille { display: grid; grid-template-columns: minmax(170px, 1.1fr) minmax(150px, 1fr) auto auto; gap: 8px 10px; align-items: center; }
@@ -685,7 +685,7 @@ var REPERE_DONNEES = '/*__DONNEES__*/null';
 /* Génère le thème complet pour Blogger : la coquille, les données à la place du repère. */
 // Publication GitHub (route 2, configurée le 16 nov. 2026) : le dépôt
 // public des données et son adresse de lecture (GitHub Pages).
-var VERSION_OUTIL = '28 déc. 2026 · a6c6267'; // remplacé à la construction (date + commit)
+var VERSION_OUTIL = '28 déc. 2026 · a04a94a'; // remplacé à la construction (date + commit)
 var DEPOT_GITHUB = { proprietaire: 'AmisDuSamedi', nom: 'amis-du-samedi-donnees' };
 var ADRESSE_DONNEES = 'https://amisdusamedi.github.io/amis-du-samedi-donnees';
 
@@ -695,7 +695,7 @@ var ADRESSE_DONNEES = 'https://amisdusamedi.github.io/amis-du-samedi-donnees';
 function gabaritTranscription(ds) {
   var reg = registreJoueurs(ds);
   var noms = Object.keys(reg).map(function (id) {
-      return reg[id].nom + (reg[id].court ? ' (abrégé : ' + reg[id].court + ')' : '');
+      return reg[id].nom + (reg[id].aliasFeuille ? ' (sur les feuilles : ' + reg[id].aliasFeuille + ')' : '');
     }).sort(function (x, y) { return x.localeCompare(y, 'fr'); }).join(', ');
   var idSaison = ds.liste.current || '';
   var annee1 = parseInt(idSaison.slice(0, 4), 10), annee2 = annee1 + 1;
@@ -727,7 +727,8 @@ function gabaritTranscription(ds) {
     + '  n\'est pas un deuxième joueur.\n'
     + '- Noms : les feuilles portent des noms abrégés. Remplace chaque nom abrégé\n'
     + '  par le nom complet correspondant dans cette liste de tous les joueurs de\n'
-    + '  la ligue, où le nom abrégé connu suit chaque nom complet quand il existe.\n'
+    + '  la ligue, où les noms portés sur les feuilles, séparés par des virgules,\n'
+    + '  suivent chaque nom complet quand ils sont connus.\n'
     + '  Un nom abrégé de la feuille peut aussi être une forme raccourcie du nom\n'
     + '  complet, par exemple Mario Sav. pour Mario Savoie, ou des initiales, par\n'
     + '  exemple J.S.S. pour Jean-Sébastien Savoie, ou un surnom, par exemple\n'
@@ -901,6 +902,7 @@ function nomAbrege(nom) {
 function entreeJoueur(j) {
   var e = { id: j.id, name: j.name };
   if (j.court) e.court = j.court;
+  if (j.aliasFeuille) e.aliasFeuille = j.aliasFeuille;
   return e;
 }
 
@@ -911,8 +913,8 @@ function registreJoueurs(ds) {
     var liste = s.summaryOnly ? (s.joueurs || []) : (s.roster || []);
     liste.forEach(function (j) {
       if (!j.id) return;
-      if (!reg[j.id]) reg[j.id] = { id: j.id, nom: j.name, court: j.court || '' };
-      else if (!reg[j.id].court && j.court) reg[j.id].court = j.court;
+      if (!reg[j.id]) reg[j.id] = { id: j.id, nom: j.name, court: j.court || '', aliasFeuille: j.aliasFeuille || '' };
+      else { if (!reg[j.id].court && j.court) reg[j.id].court = j.court; if (!reg[j.id].aliasFeuille && j.aliasFeuille) reg[j.id].aliasFeuille = j.aliasFeuille; }
     });
   }
   (ds.liste.seasons || []).forEach(function (e) { balayer(ds.saisons[e.id]); });
@@ -1052,6 +1054,20 @@ function datasetDefinirSurnom(ds, pid, court) {
       if (j.id !== pid) return;
       if (court) { if (j.court !== court) { j.court = court; n++; } }
       else if (j.court) { delete j.court; n++; }
+    });
+  });
+  return n;
+}
+
+function datasetDefinirAliasFeuille(ds, pid, alias) {
+  var n = 0;
+  Object.keys((ds && ds.saisons) || {}).forEach(function (id) {
+    var s = ds.saisons[id];
+    var liste = s.summaryOnly ? (s.joueurs || []) : (s.roster || []);
+    liste.forEach(function (j) {
+      if (j.id !== pid) return;
+      if (alias) { if (j.aliasFeuille !== alias) { j.aliasFeuille = alias; n++; } }
+      else if (j.aliasFeuille) { delete j.aliasFeuille; n++; }
     });
   });
   return n;
@@ -1361,7 +1377,7 @@ if (typeof module !== 'undefined' && module.exports) {
     fichierComplet: fichierComplet, datasetRetirerProgramme: datasetRetirerProgramme,
     datasetRetirerSaison: datasetRetirerSaison, datasetEnregistrerSaison: datasetEnregistrerSaison,
     datasetDefinirCourante: datasetDefinirCourante, datasetDefinirCotisation: datasetDefinirCotisation,
-    nomAbrege: nomAbrege, datasetDefinirSurnom: datasetDefinirSurnom, datasetRenommerJoueur: datasetRenommerJoueur, datasetRemplacerProgramme: datasetRemplacerProgramme,
+    nomAbrege: nomAbrege, datasetDefinirSurnom: datasetDefinirSurnom, datasetDefinirAliasFeuille: datasetDefinirAliasFeuille, datasetRenommerJoueur: datasetRenommerJoueur, datasetRemplacerProgramme: datasetRemplacerProgramme,
     fichiersPublication: fichiersPublication, gabaritTranscription: gabaritTranscription, base64Utf8: base64Utf8, themeGitHub: themeGitHub,
     DEPOT_GITHUB: DEPOT_GITHUB, ADRESSE_DONNEES: ADRESSE_DONNEES,
     etatDepuisProgramme: etatDepuisProgramme, moyennesEntrantes: moyennesEntrantes };
@@ -2107,7 +2123,7 @@ if (typeof module !== 'undefined' && module.exports) {
       el('joueurs-etat').textContent = donnees ? 'Aucun joueur au registre pour le moment : les joueurs se créent pendant la saisie des programmes.' : 'Aucune base de données pour le moment.';
       return;
     }
-    ['Nom complet', 'Nom abrégé', ''].forEach(function (txt) {
+    ['Nom complet', 'Nom abrégé', 'Nom sur les feuilles', ''].forEach(function (txt) {
       var h = document.createElement('span');
       h.className = 'joueurs-entete'; h.textContent = txt;
       z.appendChild(h);
@@ -2121,6 +2137,9 @@ if (typeof module !== 'undefined' && module.exports) {
         var inCourt = document.createElement('input');
         inCourt.type = 'text'; inCourt.value = jo.court || ''; inCourt.placeholder = nomAbrege(jo.nom);
         inCourt.setAttribute('data-surnom-champ', jo.id);
+        var inAlias = document.createElement('input');
+        inAlias.type = 'text'; inAlias.value = jo.aliasFeuille || ''; inAlias.placeholder = 'ex. Bob, Rob, R. Tremblay';
+        inAlias.setAttribute('data-alias-champ', jo.id);
         var b = document.createElement('button');
         b.type = 'button'; b.className = 'secondaire'; b.textContent = 'Enregistrer';
         b.setAttribute('data-joueur-btn', jo.id); b.disabled = true;
@@ -2129,7 +2148,7 @@ if (typeof module !== 'undefined' && module.exports) {
         bSupp.setAttribute('data-joueur-supprimer', jo.id);
         var actions = document.createElement('span');
         actions.appendChild(b); actions.appendChild(document.createTextNode(' ')); actions.appendChild(bSupp);
-        z.appendChild(inNom); z.appendChild(inCourt); z.appendChild(actions);
+        z.appendChild(inNom); z.appendChild(inCourt); z.appendChild(inAlias); z.appendChild(actions);
       });
   }
 
@@ -2139,9 +2158,11 @@ if (typeof module !== 'undefined' && module.exports) {
     var jo = joueursRegistre[pid]; if (!jo) return;
     var inNom = document.querySelector('input[data-nom-champ="' + pid + '"]');
     var inCourt = document.querySelector('input[data-surnom-champ="' + pid + '"]');
+    var inAlias = document.querySelector('input[data-alias-champ="' + pid + '"]');
     var b = document.querySelector('button[data-joueur-btn="' + pid + '"]');
     if (!inNom || !inCourt || !b) return;
-    b.disabled = !(((inNom.value || '').trim() !== jo.nom) || ((inCourt.value || '').trim() !== (jo.court || '')));
+    b.disabled = !(((inNom.value || '').trim() !== jo.nom) || ((inCourt.value || '').trim() !== (jo.court || ''))
+      || (inAlias && (inAlias.value || '').trim() !== (jo.aliasFeuille || '')));
   }
 
   function enregistrerJoueur(pid) {
@@ -2159,6 +2180,9 @@ if (typeof module !== 'undefined' && module.exports) {
       touches += r;
     }
     if (court !== (jo.court || '')) touches += datasetDefinirSurnom(donnees, pid, court);
+    var inAlias2 = document.querySelector('input[data-alias-champ="' + pid + '"]');
+    var alias = inAlias2 ? (inAlias2.value || '').trim() : '';
+    if (alias !== (jo.aliasFeuille || '')) touches += datasetDefinirAliasFeuille(donnees, pid, alias);
     etat.joueurs.forEach(function (j) { if (j.id === pid) { j.nom = nouveauNom; j.court = court; } });
     if (touches) { sauverBase(); modifications = true; }
     majJoueurs(); majBandeau();
@@ -2809,7 +2833,7 @@ if (typeof module !== 'undefined' && module.exports) {
     }
   });
   el('joueurs-liste').addEventListener('input', function (ev) {
-    var pid = ev.target.getAttribute('data-nom-champ') || ev.target.getAttribute('data-surnom-champ');
+    var pid = ev.target.getAttribute('data-nom-champ') || ev.target.getAttribute('data-surnom-champ') || ev.target.getAttribute('data-alias-champ');
     if (pid) majBoutonJoueur(pid);
   });
   el('salons-liste').addEventListener('click', function (ev) {
