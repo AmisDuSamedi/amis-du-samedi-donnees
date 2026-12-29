@@ -685,7 +685,7 @@ var REPERE_DONNEES = '/*__DONNEES__*/null';
 /* Génère le thème complet pour Blogger : la coquille, les données à la place du repère. */
 // Publication GitHub (route 2, configurée le 16 nov. 2026) : le dépôt
 // public des données et son adresse de lecture (GitHub Pages).
-var VERSION_OUTIL = '28 déc. 2026 · e48a8ae'; // remplacé à la construction (date + commit)
+var VERSION_OUTIL = '28 déc. 2026 · cd7cc19'; // remplacé à la construction (date + commit)
 var DEPOT_GITHUB = { proprietaire: 'AmisDuSamedi', nom: 'amis-du-samedi-donnees' };
 var ADRESSE_DONNEES = 'https://amisdusamedi.github.io/amis-du-samedi-donnees';
 
@@ -699,23 +699,28 @@ function gabaritTranscription(ds) {
     }).sort(function (x, y) { return x.localeCompare(y, 'fr'); }).join(', ');
   var idSaison = ds.liste.current || '';
   var annee1 = parseInt(idSaison.slice(0, 4), 10), annee2 = annee1 + 1;
-  return 'La photo de la feuille est dans ce fichier : D:\\Téléchargements\\feuille.jpg\n'
-    + 'Lis-la avec ton outil de lecture d\'image en utilisant ce chemin.\n\n'
-    + 'Transcris cette feuille de pointage de quilles en JSON, exactement dans ce\n'
+  return 'Les photos des feuilles sont dans le dossier D:\\Téléchargements, nommées\n'
+    + 'feuille1.jpg, feuille2.jpg et feuille3.jpg. Il peut y en avoir une, deux\n'
+    + 'ou trois, selon le nombre de feuilles du programme. Lis chaque photo\n'
+    + 'présente avec ton outil de lecture d\'image en utilisant son chemin.\n\n'
+    + 'Transcris ces feuilles de pointage de quilles en un seul JSON, exactement\n'
     + 'format, sans aucun texte autour du JSON :\n\n'
     + '{\n  "date": "AAAA-MM-JJ",\n  "equipes": [\n    {\n'
     + '      "joueurs": ["Prénom Nom", "Prénom Nom"],\n      "handicap": 0,\n'
     + '      "allees": "7-8",\n      "feuille": 1,\n      "scores": {\n'
     + '        "Prénom Nom": { "parties": [0, 0, 0, 0], "n69": 0, "moy": 0 }\n'
     + '      }\n    }\n  ]\n}\n\nRègles :\n'
-    + '- La photo montre une seule feuille, qui contient quatre blocs, donc quatre\n'
-    + '  équipes. Mets le même numéro de feuille, 1, dans "feuille" pour les quatre\n'
-    + '  équipes. Une équipe par bloc, deux joueurs par équipe. Un joueur seul\n'
+    + '- Chaque photo montre une seule feuille, qui contient quatre blocs, donc\n'
+    + '  quatre équipes. Mets le numéro de la photo dans "feuille" : 1 pour\n'
+    + '  feuille1.jpg, 2 pour feuille2.jpg, 3 pour feuille3.jpg. Toutes les\n'
+    + '  équipes de toutes les photos vont dans le même fichier, c\'est un seul\n'
+    + '  programme. Une équipe par bloc, deux joueurs par équipe. Un joueur seul\n'
     + '  dans un bloc forme une équipe d\'un joueur.\n'
-    + '- Toute la feuille se joue sur une seule paire d\'allées, inscrite en haut à\n'
-    + '  droite de la feuille, par exemple 11-12. Les quatre équipes de la feuille\n'
-    + '  jouent sur cette même paire : mets cette paire dans "allees" pour chaque\n'
-    + '  équipe. Ne sépare jamais la paire en deux allées distinctes.\n'
+    + '- Toute une feuille se joue sur une seule paire d\'allées, inscrite en haut à\n'
+    + '  droite de la feuille, par exemple 11-12. Les quatre équipes de cette\n'
+    + '  feuille jouent sur cette même paire : mets cette paire dans "allees" pour\n'
+    + '  chaque équipe de la feuille. Ne sépare jamais la paire en deux allées\n'
+    + '  distinctes. Chaque feuille a sa propre paire.\n'
     + '- "parties" : les 4 parties du joueur, dans l\'ordre. Partie non jouée ou\n'
     + '  illisible : mets null, n\'invente jamais un chiffre.\n'
     + '- "n69" : le nombre de 69 inscrit pour le joueur, 0 si absent.\n'
@@ -747,7 +752,11 @@ function gabaritTranscription(ds) {
     + '- Enregistre le JSON dans un fichier nommé programme.json dans le dossier\n'
     + '  D:\\Téléchargements, pas dans celui de Windows. Si un fichier de ce nom\n'
     + '  existe déjà, écrase-le. Réponds ensuite en une phrase : le nom du fichier\n'
-    + '  et le nombre d\'équipes transcrites.\n';
+    + '  et le nombre d\'équipes transcrites.\n'
+    + '- Si tu découpes les photos en morceaux pour les lire, mets les morceaux\n'
+    + '  dans un dossier temporaire et supprime-les quand tu as terminé. Ne\n'
+    + '  laisse aucun fichier temporaire dans D:\\Téléchargements, seulement\n'
+    + '  programme.json.\n';
 }
 
 function fichiersPublication(ds) {
